@@ -1,0 +1,308 @@
+openapi: 3.0.3
+info:
+  title: Booking Member API
+  version: 1.0.0
+  description: |
+    API booking layanan untuk customer member.
+
+    Semua response memakai format yang sama:
+    `{ "success": bool, "data": ..., "error": string | null }`
+
+    Endpoint bertanda gembok wajib login. Login dulu lewat `POST /api/auth/login`,
+    lalu klik tombol **Authorize** dan tempel `token` dari response.
+servers:
+  - url: /
+tags:
+  - name: Auth
+  - name: Member
+  - name: Layanan
+  - name: Booking
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  schemas:
+    Member:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, example: Budi Santoso }
+        email: { type: string, example: budi@example.com }
+        phone: { type: string, example: "081234567890" }
+
+    Service:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        code: { type: string, example: EXP }
+        name: { type: string, example: Layanan Express }
+        price: { type: integer, example: 150000 }
+        daily_quota: { type: integer, example: 3 }
+        remaining_quota: { type: integer, example: 2 }
+        date: { type: string, format: date, example: "2026-12-10" }
+
+    Booking:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        booking_code: { type: string, example: EXP-20261210-01 }
+        service_id: { type: integer, example: 1 }
+        service_code: { type: string, example: EXP }
+        service_name: { type: string, example: Layanan Express }
+        price: { type: integer, example: 150000 }
+        booking_date: { type: string, format: date, example: "2026-12-10" }
+        seq_no: { type: integer, example: 1 }
+        status: { type: string, enum: [CONFIRMED, CANCELLED] }
+        created_at: { type: string, description: Waktu UTC, example: "2026-12-04 10:25:02" }
+
+    AuthResult:
+      type: object
+      properties:
+        token: { type: string, description: Dipakai di header Authorization Bearer }
+        expires_at: { type: string, format: date-time }
+        member: { $ref: "#/components/schemas/Member" }
+
+    ErrorResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        data: { nullable: true, example: null }
+        error: { type: string, example: Pesan error }
+
+  responses:
+    BadRequest:
+      description: Input tidak valid
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Unauthorized:
+      description: Belum login atau sesi sudah berakhir
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotFound:
+      description: Data tidak ditemukan
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Conflict:
+      description: Bentrok dengan kondisi data saat ini
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Daftar member baru (langsung dapat token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: Sari Dewi }
+                email: { type: string, example: sari@example.com }
+                phone: { type: string, example: "081298765432" }
+                password: { type: string, minLength: 8 }
+      responses:
+        "201":
+          description: Berhasil daftar
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/AuthResult" }
+                  error: { nullable: true, example: null }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: Email sudah terdaftar
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: budi@example.com }
+                password: { type: string }
+      responses:
+        "200":
+          description: Berhasil login
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/AuthResult" }
+                  error: { nullable: true, example: null }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout (token yang dipakai jadi tidak berlaku)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Berhasil logout }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/members/me:
+    get:
+      tags: [Member]
+      summary: Profil member yang sedang login
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Profil member
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/Member" }
+                  error: { nullable: true, example: null }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/services:
+    get:
+      tags: [Layanan]
+      summary: Daftar layanan + sisa kuota di tanggal tertentu
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: Format YYYY-MM-DD. Kosong = hari ini.
+          schema: { type: string, format: date, example: "2026-12-10" }
+      responses:
+        "200":
+          description: Daftar layanan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Service" }
+                  error: { nullable: true, example: null }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/bookings:
+    get:
+      tags: [Booking]
+      summary: Riwayat booking milik member (terbaru di atas)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Daftar booking
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Booking" }
+                  error: { nullable: true, example: null }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Booking]
+      summary: Buat booking (cek kuota + nomor urut harian otomatis)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service_id, booking_date]
+              properties:
+                service_id: { type: integer, example: 1 }
+                booking_date: { type: string, format: date, example: "2026-12-10" }
+      responses:
+        "201":
+          description: Booking berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/Booking" }
+                  error: { nullable: true, example: null }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Kuota layanan di tanggal itu sudah penuh
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /api/bookings/{id}:
+    get:
+      tags: [Booking]
+      summary: Detail booking
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Detail booking
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/Booking" }
+                  error: { nullable: true, example: null }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/bookings/{id}/cancel:
+    patch:
+      tags: [Booking]
+      summary: Batalkan booking (kuota tanggal itu kembali)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Booking dibatalkan (status CANCELLED)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/Booking" }
+                  error: { nullable: true, example: null }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
