@@ -99,8 +99,13 @@ docker compose up --build -d
 
 Kalau perintah `docker compose` (pakai spasi) tidak dikenali di mesinmu, pakai `docker-compose up --build -d`.
 
-- Web: http://localhost:3001
-- API docs: http://localhost:3001/api/docs
+| Alamat | Isi |
+|---|---|
+| http://localhost:3001 | Web |
+| http://localhost:3001/api | API (contoh: `/api/services`) |
+| http://localhost:3001/api/docs | Dokumentasi API (Swagger UI) |
+
+Semua lewat port 3001. Port backend (8080) tidak dibuka ke host, jadi `http://localhost:8080` akan ditolak (`connection refused`). Itu normal: nginx di container frontend meneruskan request `/api/` ke backend di jaringan internal Docker. Kalau butuh akses langsung ke 8080 (misalnya untuk Postman), tambahkan `ports: ["8080:8080"]` di service `backend`, atau jalankan backend tanpa Docker.
 
 Port web diatur di `docker-compose.yml` (`"3001:80"`). Kalau port itu sudah dipakai, ganti angka di sebelah kiri.
 
@@ -283,6 +288,8 @@ Endpoint yang membutuhkan login memakai header `Authorization: Bearer <token>`. 
 Booking milik member lain sengaja dibalas 404, bukan 403, supaya id booking tidak bisa ditebak.
 
 ### Contoh dengan curl
+
+Contoh di bawah memakai backend yang dijalankan tanpa Docker (port 8080). Kalau memakai Docker, ganti `localhost:8080` dengan `localhost:3001`, karena nginx meneruskan request `/api` ke backend.
 
 Login:
 

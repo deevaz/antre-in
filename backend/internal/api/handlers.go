@@ -48,7 +48,11 @@ func (s *Server) createBooking(w http.ResponseWriter, r *http.Request) {
 	case req.BookingDate < s.today():
 		writeError(w, http.StatusBadRequest, "Tanggal booking tidak boleh yang sudah lewat")
 		return
+	case req.BookingDate > s.now().AddDate(0, 0, 30).Format("2006-01-02"):
+		writeError(w, http.StatusBadRequest, "Tanggal booking tidak boleh lebih dari 30 hari")
+		return
 	}
+	
 
 	b, err := s.store.CreateBooking(memberID(r), req.ServiceID, req.BookingDate)
 	switch {
