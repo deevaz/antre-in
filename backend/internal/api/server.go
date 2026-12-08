@@ -29,6 +29,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/bookings", s.auth(s.listBookings))
 	mux.HandleFunc("GET /api/bookings/{id}", s.auth(s.getBooking))
 	mux.HandleFunc("PATCH /api/bookings/{id}/cancel", s.auth(s.cancelBooking))
+	mux.HandleFunc("PATCH /api/bookings/{id}/reschedule", s.auth(s.rescheduleBooking))
 
 	mux.HandleFunc("GET /api/docs", docsPage)
 	mux.HandleFunc("GET /api/openapi.yaml", openAPIFile)

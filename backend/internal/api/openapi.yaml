@@ -306,3 +306,43 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/bookings/{id}/reschedule:
+    patch:
+      tags: [Booking]
+      summary: Pindah jadwal booking ke tanggal lain
+      description: |
+        Dalam satu transaksi: booking lama dibatalkan, lalu booking baru dibuat di tanggal baru
+        (kuota dicek, nomor urut tanggal itu). Kalau tanggal baru penuh, booking lama tetap aktif.
+        Response berisi booking BARU dengan kode baru.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [booking_date]
+              properties:
+                booking_date: { type: string, format: date, example: "2026-12-11" }
+      responses:
+        "200":
+          description: Jadwal dipindah, berisi booking baru
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/Booking" }
+                  error: { nullable: true, example: null }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Booking sudah dibatalkan, tanggalnya sudah lewat, atau kuota tanggal baru penuh
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }

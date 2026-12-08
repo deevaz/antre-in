@@ -42,6 +42,7 @@ Wajib:
 Opsional yang dikerjakan:
 - Login dan register (token Bearer, password di-hash bcrypt).
 - Pembatalan booking (kuota kembali).
+- Reschedule (pindah jadwal) dari dialog pembatalan: booking lama dibatalkan dan booking baru dibuat di tanggal baru dalam satu transaksi.
 - API docs (OpenAPI 3 dan Swagger UI).
 - Docker Compose.
 
@@ -270,6 +271,7 @@ Endpoint yang membutuhkan login memakai header `Authorization: Bearer <token>`. 
 | GET | `/api/bookings` | ya | Riwayat booking member, terbaru di atas |
 | GET | `/api/bookings/{id}` | ya | Detail booking |
 | PATCH | `/api/bookings/{id}/cancel` | ya | Batalkan booking |
+| PATCH | `/api/bookings/{id}/reschedule` | ya | Pindah jadwal. Body: `{"booking_date": "2026-12-11"}`. Balikin booking baru (kode baru), booking lama jadi `CANCELLED` |
 | GET | `/api/docs` | tidak | Swagger UI |
 | GET | `/api/openapi.yaml` | tidak | Spesifikasi OpenAPI |
 

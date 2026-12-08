@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { cancelBooking, getBooking } from '../api'
+import CancelDialog from '../components/CancelDialog'
 import StatusBadge from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/StatusView'
 import { formatRupiah, formatTanggal, formatWaktu, todayString } from '../format'
@@ -8,9 +9,11 @@ import { useApi } from '../hooks/useApi'
 
 export default function BookingDetail() {
   const { id } = useParams()
-  const justCreated = useLocation().state?.justCreated
+  const navigate = useNavigate()
+  const { justCreated, rescheduledFrom } = useLocation().state ?? {}
   const { data: b, error, loading, reload } = useApi(() => getBooking(id), [id])
 
+  const [showDialog, setShowDialog] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState(null)
   const [cancelled, setCancelled] = useState(false)
@@ -26,7 +29,6 @@ export default function BookingDetail() {
   }
 
   async function handleCancel() {
-    if (!window.confirm('Yakin mau membatalkan booking ini?')) return
     setCancelling(true)
     setCancelError(null)
     try {
@@ -37,6 +39,13 @@ export default function BookingDetail() {
       setCancelError(err.message)
     }
     setCancelling(false)
+    setShowDialog(false)
+  }
+
+  // pindah jadwal berhasil -> buka detail booking yang baru (kode baru)
+  function handleRescheduled(moved) {
+    setShowDialog(false)
+    navigate(`/bookings/${moved.id}`, { state: { rescheduledFrom: b.booking_code } })
   }
 
   // sama dengan aturan di backend: cuma booking aktif yang tanggalnya belum lewat
@@ -46,6 +55,9 @@ export default function BookingDetail() {
     <section className="section narrow">
       {justCreated && !cancelled && <div className="notice-success">Booking berhasil dibuat.</div>}
       {cancelled && <div className="notice-success">Booking dibatalkan, kuota sudah dikembalikan.</div>}
+      {rescheduledFrom && !cancelled && (
+        <div className="notice-success">Jadwal berhasil dipindah. Booking lama {rescheduledFrom} sudah dibatalkan.</div>
+      )}
 
       <h1>Detail Booking</h1>
       <div className="card detail">
@@ -74,14 +86,24 @@ export default function BookingDetail() {
           Lihat riwayat
         </Link>
         {canCancel && (
-          <button type="button" className="btn btn-danger-outline" onClick={handleCancel} disabled={cancelling}>
-            {cancelling ? 'Membatalkan...' : 'Batalkan booking'}
+          <button type="button" className="btn btn-danger-outline" onClick={() => setShowDialog(true)}>
+            Batalkan booking
           </button>
         )}
         <Link to="/booking" className="btn btn-primary">
           Booking lagi
         </Link>
       </div>
+
+      {showDialog && (
+        <CancelDialog
+          booking={b}
+          cancelling={cancelling}
+          onClose={() => setShowDialog(false)}
+          onCancel={handleCancel}
+          onRescheduled={handleRescheduled}
+        />
+      )}
     </section>
   )
 }

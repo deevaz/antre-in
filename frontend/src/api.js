@@ -48,3 +48,5 @@ export const getBookings = () => request('/api/bookings')
 export const getBooking = (id) => request(`/api/bookings/${id}`)
 export const createBooking = (data) => request('/api/bookings', { method: 'POST', body: JSON.stringify(data) })
 export const cancelBooking = (id) => request(`/api/bookings/${id}/cancel`, { method: 'PATCH' })
+export const rescheduleBooking = (id, date) =>
+  request(`/api/bookings/${id}/reschedule`, { method: 'PATCH', body: JSON.stringify({ booking_date: date }) })

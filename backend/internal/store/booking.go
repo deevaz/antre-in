@@ -29,24 +29,37 @@ func (s *Store) CreateBooking(memberID, serviceID int64, date string) (Booking, 
 	}
 	defer tx.Rollback()
 
-	var code string
-	var quota int
-	err = tx.QueryRow(`SELECT code, daily_quota FROM services WHERE id = ?`, serviceID).Scan(&code, &quota)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Booking{}, ErrNotFound
-	}
+	id, err := insertBooking(tx, memberID, serviceID, date)
 	if err != nil {
 		return Booking{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Booking{}, err
+	}
+	return s.GetBooking(memberID, id)
+}
+
+// insertBooking: cek kuota, ambil nomor urut, lalu insert. Wajib dipanggil di dalam transaksi
+// (dipakai CreateBooking dan RescheduleBooking), jadi aturannya cuma ditulis di satu tempat.
+func insertBooking(tx *sql.Tx, memberID, serviceID int64, date string) (int64, error) {
+	var code string
+	var quota int
+	err := tx.QueryRow(`SELECT code, daily_quota FROM services WHERE id = ?`, serviceID).Scan(&code, &quota)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, err
 	}
 
 	var used int
 	err = tx.QueryRow(`SELECT COUNT(*) FROM bookings WHERE service_id = ? AND booking_date = ? AND status = 'CONFIRMED'`,
 		serviceID, date).Scan(&used)
 	if err != nil {
-		return Booking{}, err
+		return 0, err
 	}
 	if used >= quota {
-		return Booking{}, ErrQuotaFull
+		return 0, ErrQuotaFull
 	}
 
 	// MAX ikut ngitung yang CANCELLED, jadi nomor yang sudah dipakai nggak dipakai lagi
@@ -54,23 +67,15 @@ func (s *Store) CreateBooking(memberID, serviceID int64, date string) (Booking, 
 	err = tx.QueryRow(`SELECT COALESCE(MAX(seq_no), 0) + 1 FROM bookings WHERE service_id = ? AND booking_date = ?`,
 		serviceID, date).Scan(&seq)
 	if err != nil {
-		return Booking{}, err
+		return 0, err
 	}
 
 	res, err := tx.Exec(`INSERT INTO bookings (booking_code, member_id, service_id, booking_date, seq_no)
 		VALUES (?, ?, ?, ?, ?)`, MakeBookingCode(code, date, seq), memberID, serviceID, date, seq)
 	if err != nil {
-		return Booking{}, err
+		return 0, err
 	}
-	if err := tx.Commit(); err != nil {
-		return Booking{}, err
-	}
-
-	id, err := res.LastInsertId()
-	if err != nil {
-		return Booking{}, err
-	}
-	return s.GetBooking(memberID, id)
+	return res.LastInsertId()
 }
 
 // kuota otomatis balik karena sisa kuota cuma ngitung yang CONFIRMED

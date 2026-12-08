@@ -35,24 +35,14 @@ func (s *Server) createBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch {
-	case req.ServiceID <= 0:
+	if req.ServiceID <= 0 {
 		writeError(w, http.StatusBadRequest, "Field service_id wajib diisi")
 		return
-	case req.BookingDate == "":
-		writeError(w, http.StatusBadRequest, "Field booking_date wajib diisi")
-		return
-	case !isValidDate(req.BookingDate):
-		writeError(w, http.StatusBadRequest, "Format booking_date harus YYYY-MM-DD")
-		return
-	case req.BookingDate < s.today():
-		writeError(w, http.StatusBadRequest, "Tanggal booking tidak boleh yang sudah lewat")
-		return
-	case req.BookingDate > s.now().AddDate(0, 0, 30).Format("2006-01-02"):
-		writeError(w, http.StatusBadRequest, "Tanggal booking tidak boleh lebih dari 30 hari")
+	}
+	if msg := s.validateBookingDate(req.BookingDate); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	
 
 	b, err := s.store.CreateBooking(memberID(r), req.ServiceID, req.BookingDate)
 	switch {

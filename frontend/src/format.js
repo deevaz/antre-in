@@ -19,10 +19,16 @@ export function formatWaktu(timestamp) {
   return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+// hari ini + n hari dalam format YYYY-MM-DD (jam lokal)
+export function dateFromToday(days) {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${mm}-${dd}`
+}
+
 // hari ini dalam format YYYY-MM-DD
 export function todayString() {
-  const now = new Date()
-  const mm = String(now.getMonth() + 1).padStart(2, '0')
-  const dd = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${mm}-${dd}`
+  return dateFromToday(0)
 }

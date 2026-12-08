@@ -10,6 +10,7 @@ var (
 	ErrQuotaFull          = errors.New("quota full")
 	ErrAlreadyCancelled   = errors.New("already cancelled")
 	ErrBookingInPast      = errors.New("booking date has passed")
+	ErrSameDate           = errors.New("new date is the same as current date")
 	ErrEmailTaken         = errors.New("email taken")
 	ErrInvalidCredentials = errors.New("invalid credentials")
 )
